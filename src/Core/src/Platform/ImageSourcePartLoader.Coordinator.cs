@@ -12,8 +12,6 @@ using PlatformView = UIKit.UIView;
 using PlatformImage = Android.Graphics.Drawables.Drawable;
 using PlatformView = Android.Views.View;
 #elif WINDOWS
-using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Storage;
 using PlatformImage = Microsoft.UI.Xaml.Media.ImageSource;
 using PlatformView = Microsoft.UI.Xaml.FrameworkElement;
 #endif
@@ -23,22 +21,14 @@ namespace Microsoft.Maui.Platform
 	public partial class ImageSourcePartLoader
 	{
 		CoordinatedRequest? _coordinatedRequest;
-		IImageSourceServiceResult<PlatformImage>? _displayedResult;
-#if IOS || MACCATALYST
-		float _displayedScale;
-
-		internal bool RequiresReload(PlatformView view) =>
-			_displayedResult?.IsResolutionDependent == true
-				? _displayedScale != view.GetDisplayDensity()
-				: SourceManager.RequiresReload(view);
-#endif
+		(IImageSourceServiceResult<PlatformImage>? Result, float Scale) _displayedImage;
 
 		void ResetCoordinatedLoad()
 		{
 			var request = _coordinatedRequest;
 			_coordinatedRequest = null;
-			var result = _displayedResult;
-			_displayedResult = null;
+			var result = _displayedImage.Result;
+			_displayedImage = default;
 			request?.Cancellation.Cancel();
 			if (result is not null)
 			{
@@ -61,18 +51,15 @@ namespace Microsoft.Maui.Platform
 			Task loadingPlaceholder = Task.CompletedTask;
 			try
 			{
-#if ANDROID
-				if (_hasDirectImageViewLoad && view is global::Android.Widget.ImageView imageView)
+				Task? preparation = null;
+				PrepareCoordinatedLoad(view, IsCurrent, ref preparation);
+				if (preparation is not null)
 				{
-					// Glide rejects clearing a view from inside one of its callbacks.
-					await Task.Yield();
+					await preparation;
 					if (!IsCurrent())
 						return;
-
-					_hasDirectImageViewLoad = false;
-					PlatformInterop.CancelImageViewLoad(imageView);
 				}
-#endif
+
 				if (source is null || source.IsEmpty)
 				{
 					SetCoordinatedImage(null);
@@ -80,11 +67,7 @@ namespace Microsoft.Maui.Platform
 					return;
 				}
 
-#if IOS || WINDOWS
-				var scale = handler.MauiContext?.GetOptionalPlatformWindow()?.GetDisplayDensity() ?? 1.0f;
-#else
-				const float scale = 1.0f;
-#endif
+				var scale = GetCoordinatedImageScale(handler);
 				var services = _imageSourceServiceProvider ??= handler.GetRequiredService<IImageSourceServiceProvider>();
 				image.UpdateIsLoading(true);
 				if (!IsCurrent())
@@ -183,17 +166,12 @@ namespace Microsoft.Maui.Platform
 
 		void SetCoordinatedImage(IImageSourceServiceResult<PlatformImage>? result, float scale = 1.0f)
 		{
-			var previous = _displayedResult;
-			_displayedResult = result;
-#if IOS || MACCATALYST
-			_displayedScale = scale;
-#endif
+			var previous = _displayedImage.Result;
+			_displayedImage = (result, scale);
 			try
 			{
 				Setter.SetImageSource(result?.Value);
-#if ANDROID
-				Setter.Handler?.UpdateValue(nameof(IImage.IsAnimationPlaying));
-#endif
+				OnCoordinatedImageApplied();
 			}
 			finally
 			{
@@ -201,40 +179,21 @@ namespace Microsoft.Maui.Platform
 			}
 		}
 
+		partial void PrepareCoordinatedLoad(PlatformView view, Func<bool> isCurrent, ref Task? preparation);
+
+		partial void OnCoordinatedImageApplied();
+
 		static async Task<IImageSourceServiceResult<PlatformImage>> LoadCoordinatedImageAsync(
 			IImageSource source, IImageSourceServiceProvider services, PlatformView view, float scale, CancellationToken token)
 		{
 			var service = services.GetRequiredImageSourceService(source);
-#if ANDROID
-			var result = await service.GetDrawableAsync(source, view.Context!, token);
-#elif IOS
-			var result = await service.GetImageAsync(source, scale, token);
-#elif WINDOWS
-			var result = await service.GetImageSourceAsync(source, scale, token);
-#endif
+			var result = await LoadPlatformImageAsync(service, source, view, scale, token);
 			try
 			{
 				token.ThrowIfCancellationRequested();
 				if (result?.Value is null)
 					throw new InvalidOperationException("The image source did not provide an image.");
 
-#if WINDOWS
-				// Packaged file images otherwise decode after assignment, which would replace the loading placeholder too early.
-				if (result.Value is BitmapImage { PixelWidth: 0, UriSource: { Scheme: "ms-appx" } uri })
-				{
-					var file = await StorageFile.GetFileFromApplicationUriAsync(uri);
-					using var stream = await file.OpenReadAsync();
-					var bitmap = new BitmapImage();
-					await bitmap.SetSourceAsync(stream);
-					token.ThrowIfCancellationRequested();
-					var isResolutionDependent = result.IsResolutionDependent;
-					result.Dispose();
-					result = new ImageSourceServiceResult(bitmap, isResolutionDependent);
-				}
-
-				if (result.Value is BitmapSource { PixelWidth: <= 0 } or BitmapSource { PixelHeight: <= 0 })
-					throw new InvalidOperationException("The image source did not provide a decoded bitmap.");
-#endif
 				return result;
 			}
 			catch
