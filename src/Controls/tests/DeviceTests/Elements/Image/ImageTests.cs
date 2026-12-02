@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace Microsoft.Maui.DeviceTests
 	[Category(TestCategory.Image)]
 	public partial class ImageTests : ControlsHandlerTestBase
 	{
-		void SetupBuilder(IPropertyMapper mapper = null)
+		void SetupBuilder(IPropertyMapper mapper = null, Action<MauiAppBuilder> configure = null)
 		{
 			EnsureHandlerCreated(builder =>
 			{
@@ -27,7 +28,18 @@ namespace Microsoft.Maui.DeviceTests
 					else
 						handlers.AddHandler<Image>(_ => new ImageHandler(mapper));
 				});
+				configure?.Invoke(builder);
 			});
+		}
+
+		Dictionary<IImage, Task> TrackSourceRequests(Action<MauiAppBuilder> configure = null)
+		{
+			var requests = new Dictionary<IImage, Task>();
+			SetupBuilder(new PropertyMapper<IImage, IImageHandler>(ImageHandler.Mapper)
+			{
+				[nameof(IImage.Source)] = (handler, view) => requests[view] = ImageHandler.MapSourceAsync(handler, view),
+			}, configure);
+			return requests;
 		}
 
 		[Fact]
@@ -113,6 +125,178 @@ namespace Microsoft.Maui.DeviceTests
 				Assert.Equal(0, loadedCount);
 			});
 		}
+
+		[Fact]
+		public async Task DisconnectedImageRequestDoesNotRaiseEventsOrAffectAnotherImage()
+		{
+			var requests = TrackSourceRequests();
+			var first = new Image { WidthRequest = 40, HeightRequest = 40 };
+			var second = new Image { WidthRequest = 40, HeightRequest = 40 };
+			var layout = new VerticalStackLayout { first };
+			var timeout = TimeSpan.FromSeconds(15);
+			var firstLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var firstLoad = new TaskCompletionSource<Stream>(TaskCreationOptions.RunContinuationsAsynchronously);
+			var firstLoadedCount = 0;
+			var firstFailedCount = 0;
+			var secondLoadedCount = 0;
+			var secondFailedCount = 0;
+			first.ImageLoaded += (_, _) => firstLoadedCount++;
+			first.ImageLoadFailed += (_, _) => firstFailedCount++;
+			second.ImageLoaded += (_, _) => secondLoadedCount++;
+			second.ImageLoadFailed += (_, _) => secondFailedCount++;
+
+			await CreateHandlerAndAddToWindow(layout, async () =>
+			{
+				try
+				{
+					first.Source = ImageSource.FromStream(_ =>
+					{
+						firstLoadStarted.TrySetResult();
+						return firstLoad.Task;
+					});
+					var firstRequest = requests[first];
+					await firstLoadStarted.Task.WaitAsync(timeout);
+					Assert.True(first.IsLoading);
+
+					var firstHandler = Assert.IsType<ImageHandler>(first.Handler);
+					Assert.True(layout.Remove(first));
+					// Removing a child from the layout need not disconnect its handler.
+					((IElementHandler)firstHandler).DisconnectHandler();
+					Assert.Null(first.Handler);
+
+					layout.Add(second);
+					await OnLoadedAsync(second);
+					var secondHandler = Assert.IsType<ImageHandler>(second.Handler);
+					var secondSource = ImageSource.FromFile("green.png");
+					second.Source = secondSource;
+					await requests[second].WaitAsync(timeout);
+					await secondHandler.PlatformView.AssertContainsColor(Colors.Lime, secondHandler.MauiContext);
+
+					using var redStream = OpenRedImageStream();
+					firstLoad.SetResult(redStream);
+					await firstRequest.WaitAsync(timeout);
+
+					Assert.Equal(0, firstLoadedCount);
+					Assert.Equal(0, firstFailedCount);
+					Assert.False(first.IsLoading);
+					Assert.Same(secondSource, second.Source);
+					Assert.False(second.IsLoading);
+					Assert.Equal(1, secondLoadedCount);
+					Assert.Equal(0, secondFailedCount);
+					await secondHandler.PlatformView.AssertContainsColor(Colors.Lime, secondHandler.MauiContext);
+				}
+				finally
+				{
+					firstLoad.TrySetCanceled();
+				}
+			});
+		}
+
+		[Fact]
+		public async Task LoadingPlaceholderCompletingLateDoesNotOverwriteRequestedImage()
+		{
+			var requests = TrackSourceRequests();
+			var placeholderStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var placeholderLoad = new TaskCompletionSource<Stream>(TaskCreationOptions.RunContinuationsAsynchronously);
+			var image = new Image
+			{
+				WidthRequest = 40,
+				HeightRequest = 40,
+				LoadingPlaceholder = ImageSource.FromStream(_ =>
+				{
+					placeholderStarted.TrySetResult();
+					return placeholderLoad.Task;
+				}),
+			};
+			var timeout = TimeSpan.FromSeconds(15);
+			var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var loadedCount = 0;
+			var failedCount = 0;
+			image.ImageLoaded += (_, _) =>
+			{
+				loadedCount++;
+				loaded.TrySetResult();
+			};
+			image.ImageLoadFailed += (_, _) => failedCount++;
+
+			await CreateHandlerAndAddToWindow<ImageHandler>(image, async handler =>
+			{
+				try
+				{
+					var source = ImageSource.FromFile("green.png");
+					image.Source = source;
+					var request = requests[image];
+					await placeholderStarted.Task.WaitAsync(timeout);
+					await loaded.Task.WaitAsync(timeout);
+					await handler.PlatformView.AssertContainsColor(Colors.Lime, handler.MauiContext);
+
+					using var redStream = OpenRedImageStream();
+					placeholderLoad.SetResult(redStream);
+					await request.WaitAsync(timeout);
+
+					await handler.PlatformView.AssertContainsColor(Colors.Lime, handler.MauiContext);
+					Assert.Same(source, image.Source);
+					Assert.False(image.IsLoading);
+					Assert.Equal(1, loadedCount);
+					Assert.Equal(0, failedCount);
+				}
+				finally
+				{
+					placeholderLoad.TrySetCanceled();
+				}
+			});
+		}
+
+		[Fact]
+		public async Task BrokenErrorPlaceholderDoesNotRaiseSecondFailure()
+		{
+			var requests = TrackSourceRequests();
+			var placeholderStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var placeholderLoad = new TaskCompletionSource<Stream>(TaskCreationOptions.RunContinuationsAsynchronously);
+			var image = new Image
+			{
+				WidthRequest = 40,
+				HeightRequest = 40,
+				ErrorPlaceholder = ImageSource.FromStream(_ =>
+				{
+					placeholderStarted.TrySetResult();
+					return placeholderLoad.Task;
+				}),
+			};
+			var timeout = TimeSpan.FromSeconds(15);
+			var failures = new List<Exception>();
+			var loadedCount = 0;
+			image.ImageLoadFailed += (_, args) => failures.Add(args.Exception);
+			image.ImageLoaded += (_, _) => loadedCount++;
+
+			await CreateHandlerAndAddToWindow<ImageHandler>(image, async handler =>
+			{
+				try
+				{
+					var sourceError = new IOException("Requested image unavailable.");
+					var source = ImageSource.FromStream(_ => Task.FromException<Stream>(sourceError));
+					image.Source = source;
+					var request = requests[image];
+					await placeholderStarted.Task.WaitAsync(timeout);
+					Assert.Same(sourceError, Assert.Single(failures));
+
+					placeholderLoad.SetException(new IOException("Error placeholder unavailable."));
+					await request.WaitAsync(timeout);
+
+					Assert.Same(sourceError, Assert.Single(failures));
+					Assert.Equal(0, loadedCount);
+					Assert.Same(source, image.Source);
+					Assert.False(image.IsLoading);
+				}
+				finally
+				{
+					placeholderLoad.TrySetCanceled();
+				}
+			});
+		}
+
+		static Stream OpenRedImageStream() =>
+			Assert.IsAssignableFrom<Stream>(typeof(ImageTests).Assembly.GetManifestResourceStream("red-embedded.png"));
 
 		static bool HasPlatformImage(ImageHandler handler)
 		{

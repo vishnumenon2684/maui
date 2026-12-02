@@ -3,13 +3,17 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Android.Graphics.Drawables;
 using Android.Widget;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Handlers;
+using Microsoft.Maui.Hosting;
 using Xunit;
 using static Microsoft.Maui.DeviceTests.AssertHelpers;
 
@@ -40,6 +44,74 @@ namespace Microsoft.Maui.DeviceTests
 				// So we assert that the images are _not_ equal to ensure that caching is _not_ turned on for
 				// image streams.
 				await bitmapDrawable1.Bitmap.AssertNotEqualAsync(bitmapDrawable2.Bitmap);
+			});
+		}
+
+		[Fact]
+		public async Task UriSourceSetBeforeAttachDoesNotReplaceNewLocalImage()
+		{
+			using var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+			var remoteSource = new UriImageSource
+			{
+				Uri = new Uri($"http://127.0.0.1:{port}/image.png"),
+				CachingEnabled = false,
+			};
+			var localSource = ImageSource.FromFile("green.png");
+			var requests = TrackSourceRequests(builder => builder.ConfigureImageSources(services =>
+				services.AddService<UriImageSource, UriImageSourceService>()));
+			var image = new Image { WidthRequest = 40, HeightRequest = 40 };
+			var loadedCount = 0;
+			var failedCount = 0;
+			image.ImageLoaded += (_, _) => loadedCount++;
+			image.ImageLoadFailed += (_, _) => failedCount++;
+			image.Source = remoteSource;
+
+			await CreateHandlerAndAddToWindow<ImageHandler>(image, async handler =>
+			{
+				using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+				var remoteRequest = requests[image];
+				var connection = listener.AcceptTcpClientAsync(timeout.Token).AsTask();
+				await Task.WhenAny(connection, remoteRequest);
+				Assert.False(remoteRequest.IsCompleted, "The URL load finished before the server could respond.");
+				using (var client = await connection)
+				{
+					using var stream = client.GetStream();
+					using var reader = new StreamReader(stream, leaveOpen: true);
+					Assert.StartsWith("GET /image.png HTTP/", await reader.ReadLineAsync(timeout.Token), StringComparison.Ordinal);
+					string header;
+					do
+					{
+						header = await reader.ReadLineAsync(timeout.Token);
+						Assert.NotNull(header);
+					}
+					while (header.Length != 0);
+
+					// Keep the HTTP response pending until the local image has loaded.
+					Assert.True(image.IsLoading);
+					Assert.Equal(0, loadedCount);
+					Assert.Equal(0, failedCount);
+
+					image.Source = localSource;
+					await requests[image].WaitAsync(timeout.Token);
+					Assert.Equal(1, loadedCount);
+					Assert.False(remoteRequest.IsCompleted);
+
+					using var redImage = OpenRedImageStream();
+					var response = Encoding.ASCII.GetBytes(
+						$"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {redImage.Length}\r\nConnection: close\r\n\r\n");
+					await stream.WriteAsync(response, timeout.Token);
+					await redImage.CopyToAsync(stream, timeout.Token);
+				}
+
+				// Wait for the original handler request, not just for the server to send the bytes.
+				await remoteRequest.WaitAsync(timeout.Token);
+				await handler.PlatformView.AssertContainsColor(Colors.Lime, handler.MauiContext);
+				Assert.Same(localSource, image.Source);
+				Assert.False(image.IsLoading);
+				Assert.Equal(1, loadedCount);
+				Assert.Equal(0, failedCount);
 			});
 		}
 
