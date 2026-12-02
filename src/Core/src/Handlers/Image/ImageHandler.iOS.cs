@@ -63,7 +63,7 @@ namespace Microsoft.Maui.Handlers
 
 		public void OnWindowChanged()
 		{
-			if (SourceLoader.SourceManager.RequiresReload(PlatformView))
+			if (SourceLoader.RequiresReload(PlatformView))
 				UpdateValue(nameof(IImage.Source));
 		}
 

@@ -23,6 +23,11 @@ namespace Microsoft.Maui
 				try
 				{
 					stream = await streamImageSource.GetStreamAsync(cancellationToken);
+					if (cancellationToken.IsCancellationRequested)
+					{
+						stream?.Dispose();
+						cancellationToken.ThrowIfCancellationRequested();
+					}
 
 					var callback = new ImageLoaderCallback();
 

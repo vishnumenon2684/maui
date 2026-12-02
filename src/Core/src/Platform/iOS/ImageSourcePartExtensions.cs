@@ -60,13 +60,17 @@ namespace Microsoft.Maui.Platform
 			}
 			catch (Exception ex)
 			{
-				setImage?.Invoke(null);
-				events?.LoadingFailed(ex);
+				if (imageSource == image.Source)
+				{
+					setImage?.Invoke(null);
+					events?.LoadingFailed(ex);
+				}
 			}
 			finally
 			{
 				// only mark as finished if we are still working on the same image
-				if (imageSource == image.Source)
+				if (imageSource == image.Source &&
+					(!cancellationToken.IsCancellationRequested || image is not ICoordinatedImage { NeedsLoadCoordinator: true }))
 				{
 					image.UpdateIsLoading(false);
 				}

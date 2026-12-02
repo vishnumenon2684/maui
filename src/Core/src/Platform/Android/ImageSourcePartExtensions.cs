@@ -49,6 +49,7 @@ namespace Microsoft.Maui.Platform
 					if (destinationImageView is not null)
 					{
 						result = await service.LoadDrawableAsync(imageSource, destinationImageView, cancellationToken);
+						applied = !cancellationToken.IsCancellationRequested && imageSource == image.Source;
 					}
 					else
 					{
@@ -57,7 +58,7 @@ namespace Microsoft.Maui.Platform
 							setImage.Invoke(drawableResult.Value);
 					}
 
-					if (result is null)
+					if (applied && result is null)
 						throw new InvalidOperationException("Glide failed to load image");
 				}
 
@@ -71,13 +72,17 @@ namespace Microsoft.Maui.Platform
 			}
 			catch (Exception ex)
 			{
-				setImage?.Invoke(null);
-				events?.LoadingFailed(ex);
+				if (!cancellationToken.IsCancellationRequested && imageSource == image.Source)
+				{
+					setImage?.Invoke(null);
+					events?.LoadingFailed(ex);
+				}
 			}
 			finally
 			{
 				// only mark as finished if we are still working on the same image
-				if (imageSource == image.Source)
+				if (imageSource == image.Source &&
+					(!cancellationToken.IsCancellationRequested || image is not ICoordinatedImage { NeedsLoadCoordinator: true }))
 				{
 					image.UpdateIsLoading(false);
 				}

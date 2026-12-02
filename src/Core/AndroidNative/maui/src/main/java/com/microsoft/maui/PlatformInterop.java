@@ -342,6 +342,11 @@ public class PlatformInterop {
         loadInto(builder, imageView, true, callback, file);
     }
 
+    public static void cancelImageViewLoad(ImageView imageView) {
+        if (!isContextDestroyed(imageView.getContext()))
+            MauiCustomViewTarget.cancelLoad(imageView);
+    }
+
     public static void loadImageFromUri(ImageView imageView, String uri, boolean cachingEnabled, ImageLoaderCallback callback) {
         Uri androidUri = Uri.parse(uri);
         if (androidUri == null) {

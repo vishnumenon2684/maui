@@ -29,6 +29,7 @@ namespace Microsoft.Maui.Platform
 		// This is a temporary workaround for Android so that images don't just keep vanishing
 		// We will have a better fix in the next release that's better integrated with Glide
 		internal bool CheckForImageLoadedOnAttached { get; set; }
+		bool _hasDirectImageViewLoad;
 #endif
 
 		readonly IImageSourcePartSetter _setter;
@@ -49,6 +50,9 @@ namespace Microsoft.Maui.Platform
 
 		public void Reset()
 		{
+#if IOS || ANDROID || WINDOWS
+			ResetCoordinatedLoad();
+#endif
 			SourceManager.Reset();
 		}
 
@@ -59,8 +63,17 @@ namespace Microsoft.Maui.Platform
 				return;
 			}
 
-			var token = SourceManager.BeginLoad();
 			var imageSource = Setter.ImageSourcePart;
+#if IOS || ANDROID || WINDOWS
+			if (imageSource is ICoordinatedImage { NeedsLoadCoordinator: true } image)
+			{
+				await UpdateCoordinatedSourceAsync(image, handler, platformView);
+				return;
+			}
+
+			ResetCoordinatedLoad();
+#endif
+			var token = SourceManager.BeginLoad();
 
 			if (imageSource?.Source is not null)
 			{
@@ -70,15 +83,14 @@ namespace Microsoft.Maui.Platform
 
 #if IOS || WINDOWS
 				var scale = handler.MauiContext?.GetOptionalPlatformWindow()?.GetDisplayDensity() ?? 1.0f;
-				var result = await imageSource.UpdateSourceAsync(platformView, _imageSourceServiceProvider, Setter.SetImageSource, scale, token)
-					.ConfigureAwait(false);
+				var result = await imageSource.UpdateSourceAsync(platformView, _imageSourceServiceProvider, Setter.SetImageSource, scale, token);
 
-				SourceManager.CompleteLoad(result);
+				CompleteCurrentLoad(token, result);
 #elif ANDROID
-				var result = await imageSource.UpdateSourceAsync(platformView, _imageSourceServiceProvider, Setter.SetImageSource, token)
-					.ConfigureAwait(false);
+				_hasDirectImageViewLoad = platformView is global::Android.Widget.ImageView;
+				var result = await imageSource.UpdateSourceAsync(platformView, _imageSourceServiceProvider, Setter.SetImageSource, token);
 
-				SourceManager.CompleteLoad(result);
+				CompleteCurrentLoad(token, result);
 #else
 				await Task.CompletedTask;
 #endif
@@ -94,6 +106,14 @@ namespace Microsoft.Maui.Platform
 				CheckForImageLoadedOnAttached = false;
 #endif
 			}
+		}
+
+		void CompleteCurrentLoad(System.Threading.CancellationToken token, IDisposable? result)
+		{
+			if (token == SourceManager.Token && !token.IsCancellationRequested)
+				SourceManager.CompleteLoad(result);
+			else
+				result?.Dispose();
 		}
 	}
 }

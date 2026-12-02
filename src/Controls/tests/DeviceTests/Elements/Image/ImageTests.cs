@@ -16,15 +16,113 @@ namespace Microsoft.Maui.DeviceTests
 	[Category(TestCategory.Image)]
 	public partial class ImageTests : ControlsHandlerTestBase
 	{
-		void SetupBuilder()
+		void SetupBuilder(IPropertyMapper mapper = null)
 		{
 			EnsureHandlerCreated(builder =>
 			{
 				builder.ConfigureMauiHandlers(handlers =>
 				{
-					handlers.AddHandler<Image, ImageHandler>();
+					if (mapper is null)
+						handlers.AddHandler<Image, ImageHandler>();
+					else
+						handlers.AddHandler<Image>(_ => new ImageHandler(mapper));
 				});
 			});
+		}
+
+		[Fact]
+		public async Task ReplacedImageRequestDoesNotReportFailureOrReplaceNewImage()
+		{
+			Task request = Task.CompletedTask;
+			SetupBuilder(new PropertyMapper<IImage, IImageHandler>(ImageHandler.Mapper)
+			{
+				[nameof(IImage.Source)] = (handler, view) => request = ImageHandler.MapSourceAsync(handler, view),
+			});
+			var image = new Image { LoadingPlaceholder = "red.png", WidthRequest = 40, HeightRequest = 40 };
+			var oldLoadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var oldLoad = new TaskCompletionSource<Stream>(TaskCreationOptions.RunContinuationsAsynchronously);
+			var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+			var timeout = TimeSpan.FromSeconds(15);
+			var loadedCount = 0;
+			var failedCount = 0;
+			image.ImageLoaded += (_, _) =>
+			{
+				loadedCount++;
+				loaded.TrySetResult(!image.Dispatcher.IsDispatchRequired);
+			};
+			image.ImageLoadFailed += (_, _) => failedCount++;
+
+			await CreateHandlerAndAddToWindow<ImageHandler>(image, async handler =>
+			{
+				var oldSource = ImageSource.FromStream(_ =>
+				{
+					oldLoadStarted.TrySetResult();
+					return oldLoad.Task;
+				});
+				var newSource = ImageSource.FromFile("green.png");
+				try
+				{
+					image.Source = oldSource;
+					var oldRequest = request;
+					await oldLoadStarted.Task.WaitAsync(timeout);
+					await AssertHelpers.AssertEventually(() => HasPlatformImage(handler), timeout: 5000);
+					await handler.PlatformView.AssertContainsColor(Colors.Red, handler.MauiContext);
+					Assert.Same(oldSource, image.Source);
+					Assert.True(image.IsLoading);
+
+					image.Source = newSource;
+					Assert.True(await loaded.Task.WaitAsync(timeout));
+					oldLoad.SetException(new IOException("The superseded request failed."));
+					await oldRequest.WaitAsync(timeout);
+					await request.WaitAsync(timeout);
+
+					await handler.PlatformView.AssertContainsColor(Colors.Lime, handler.MauiContext);
+					Assert.Same(newSource, image.Source);
+					Assert.False(image.IsLoading);
+					Assert.Equal(1, loadedCount);
+					Assert.Equal(0, failedCount);
+				}
+				finally
+				{
+					oldLoad.TrySetCanceled();
+				}
+			});
+		}
+
+		[Fact]
+		public async Task FailedImageDisplaysErrorPlaceholderWithoutChangingSource()
+		{
+			SetupBuilder();
+			var image = new Image { ErrorPlaceholder = "red.png", WidthRequest = 40, HeightRequest = 40 };
+			var loadedCount = 0;
+			var failed = new TaskCompletionSource<ImageLoadFailedEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+			image.ImageLoaded += (_, _) => loadedCount++;
+			image.ImageLoadFailed += (_, args) => failed.SetResult(args);
+
+			await CreateHandlerAndAddToWindow<ImageHandler>(image, async handler =>
+			{
+				var source = ImageSource.FromStream(_ => Task.FromException<Stream>(new IOException("Image unavailable.")));
+				image.Source = source;
+
+				var args = await failed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+				Assert.NotNull(args.Exception);
+				await AssertHelpers.AssertEventually(() => HasPlatformImage(handler), timeout: 5000);
+				await handler.PlatformView.AssertContainsColor(Colors.Red, handler.MauiContext);
+				Assert.Same(source, image.Source);
+				Assert.False(image.IsLoading);
+				Assert.Equal(0, loadedCount);
+			});
+		}
+
+		static bool HasPlatformImage(ImageHandler handler)
+		{
+#if ANDROID
+			return handler.PlatformView.Drawable is not null;
+#elif WINDOWS
+			return handler.PlatformView.Source is not null;
+#else
+			return handler.PlatformView.Image is not null;
+#endif
 		}
 
 		[Fact]

@@ -1,1 +1,11 @@
 #nullable enable
+Microsoft.Maui.Controls.Image.ErrorPlaceholder.get -> Microsoft.Maui.Controls.ImageSource?
+Microsoft.Maui.Controls.Image.ErrorPlaceholder.set -> void
+Microsoft.Maui.Controls.Image.ImageLoadFailed -> System.EventHandler<Microsoft.Maui.Controls.ImageLoadFailedEventArgs!>?
+Microsoft.Maui.Controls.Image.ImageLoaded -> System.EventHandler?
+Microsoft.Maui.Controls.Image.LoadingPlaceholder.get -> Microsoft.Maui.Controls.ImageSource?
+Microsoft.Maui.Controls.Image.LoadingPlaceholder.set -> void
+Microsoft.Maui.Controls.ImageLoadFailedEventArgs
+Microsoft.Maui.Controls.ImageLoadFailedEventArgs.Exception.get -> System.Exception!
+static readonly Microsoft.Maui.Controls.Image.ErrorPlaceholderProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.Image.LoadingPlaceholderProperty -> Microsoft.Maui.Controls.BindableProperty!

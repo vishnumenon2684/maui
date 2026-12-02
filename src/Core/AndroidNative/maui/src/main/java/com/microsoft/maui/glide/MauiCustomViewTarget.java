@@ -23,6 +23,7 @@ public class MauiCustomViewTarget extends CustomViewTarget<ImageView, Drawable> 
     private static final PlatformLogger logger = new PlatformLogger("MauiCustomViewTarget");
 
     @IdRes private static final int RUNNING_CALLBACKS_TAG = R.id.maui_custom_view_target_running_callbacks_tag;
+    @IdRes private static final int ACTIVE_TARGET_TAG = R.id.maui_custom_view_target_active_tag;
 
     private final ImageLoaderCallback callback;
     private final String resourceLogIdentifier;
@@ -42,6 +43,7 @@ public class MauiCustomViewTarget extends CustomViewTarget<ImageView, Drawable> 
     }
 
     public void load(RequestBuilder<Drawable> builder) {
+        view.setTag(ACTIVE_TARGET_TAG, this);
         // Glide does not support starting new loads from Target callbacks and throws an exception.
         // https://github.com/bumptech/glide/blob/9c9f56f29e63114c409184dd1e82b42b3f0063f7/library/src/main/java/com/bumptech/glide/request/SingleRequest.java#L301-L311
         //
@@ -68,7 +70,12 @@ public class MauiCustomViewTarget extends CustomViewTarget<ImageView, Drawable> 
         // This use case is covered by `LoadDrawableAsyncReturnsWithSameImageAndDoesNotHang` core device test.
         if (getIsInvokingCallbacks()) {
             if (logger.isVerboseLoggable) logger.v("defer load: " + resourceLogIdentifier);
-            this.view.post(() -> load(builder));
+            view.post(() -> {
+                if (view.getTag(ACTIVE_TARGET_TAG) == this)
+                    load(builder);
+                else
+                    onLoadFailed(null);
+            });
             return;
         }
 
@@ -80,6 +87,14 @@ public class MauiCustomViewTarget extends CustomViewTarget<ImageView, Drawable> 
         if (logger.isVerboseLoggable) logger.v("onResourceCleared: " + resourceLogIdentifier);
 
 		this.view.setImageDrawable(placeholder);
+    }
+
+    public static void cancelLoad(@NonNull ImageView view) {
+        Object target = view.getTag(ACTIVE_TARGET_TAG);
+        view.setTag(ACTIVE_TARGET_TAG, null);
+        Glide.with(view).clear(view);
+        if (target instanceof MauiCustomViewTarget)
+            ((MauiCustomViewTarget) target).onLoadFailed(null);
     }
 
     @Override
