@@ -477,3 +477,45 @@ static Microsoft.Maui.Controls.PromptTextSelection.None.get -> Microsoft.Maui.Co
 *REMOVED*Microsoft.Maui.Controls.ShellContent.~ShellContent() -> void
 *REMOVED*Microsoft.Maui.Controls.SwipeView.~SwipeView() -> void
 *REMOVED*Microsoft.Maui.Controls.VisualElement.~VisualElement() -> void
+Microsoft.Maui.Controls.FlexLayout2
+Microsoft.Maui.Controls.FlexLayout2.AlignContent.get -> Microsoft.Maui.Layouts.FlexAlignContent
+Microsoft.Maui.Controls.FlexLayout2.AlignContent.set -> void
+Microsoft.Maui.Controls.FlexLayout2.AlignItems.get -> Microsoft.Maui.Layouts.FlexAlignItems
+Microsoft.Maui.Controls.FlexLayout2.AlignItems.set -> void
+Microsoft.Maui.Controls.FlexLayout2.ColumnGap.get -> double
+Microsoft.Maui.Controls.FlexLayout2.ColumnGap.set -> void
+Microsoft.Maui.Controls.FlexLayout2.Direction.get -> Microsoft.Maui.Layouts.FlexDirection
+Microsoft.Maui.Controls.FlexLayout2.Direction.set -> void
+Microsoft.Maui.Controls.FlexLayout2.FlexLayout2() -> void
+Microsoft.Maui.Controls.FlexLayout2.JustifyContent.get -> Microsoft.Maui.Layouts.FlexJustify
+Microsoft.Maui.Controls.FlexLayout2.JustifyContent.set -> void
+Microsoft.Maui.Controls.FlexLayout2.Position.get -> Microsoft.Maui.Layouts.FlexPosition
+Microsoft.Maui.Controls.FlexLayout2.Position.set -> void
+Microsoft.Maui.Controls.FlexLayout2.RowGap.get -> double
+Microsoft.Maui.Controls.FlexLayout2.RowGap.set -> void
+Microsoft.Maui.Controls.FlexLayout2.Wrap.get -> Microsoft.Maui.Layouts.FlexWrap
+Microsoft.Maui.Controls.FlexLayout2.Wrap.set -> void
+override Microsoft.Maui.Controls.FlexLayout2.CreateLayoutManager() -> Microsoft.Maui.Layouts.ILayoutManager!
+static Microsoft.Maui.Controls.FlexLayout2.GetAlignSelf(Microsoft.Maui.Controls.BindableObject! bindable) -> Microsoft.Maui.Layouts.FlexAlignSelf
+static Microsoft.Maui.Controls.FlexLayout2.GetBasis(Microsoft.Maui.Controls.BindableObject! bindable) -> Microsoft.Maui.Layouts.FlexBasis
+static Microsoft.Maui.Controls.FlexLayout2.GetGrow(Microsoft.Maui.Controls.BindableObject! bindable) -> float
+static Microsoft.Maui.Controls.FlexLayout2.GetOrder(Microsoft.Maui.Controls.BindableObject! bindable) -> int
+static Microsoft.Maui.Controls.FlexLayout2.GetShrink(Microsoft.Maui.Controls.BindableObject! bindable) -> float
+static Microsoft.Maui.Controls.FlexLayout2.SetAlignSelf(Microsoft.Maui.Controls.BindableObject! bindable, Microsoft.Maui.Layouts.FlexAlignSelf value) -> void
+static Microsoft.Maui.Controls.FlexLayout2.SetBasis(Microsoft.Maui.Controls.BindableObject! bindable, Microsoft.Maui.Layouts.FlexBasis value) -> void
+static Microsoft.Maui.Controls.FlexLayout2.SetGrow(Microsoft.Maui.Controls.BindableObject! bindable, float value) -> void
+static Microsoft.Maui.Controls.FlexLayout2.SetOrder(Microsoft.Maui.Controls.BindableObject! bindable, int value) -> void
+static Microsoft.Maui.Controls.FlexLayout2.SetShrink(Microsoft.Maui.Controls.BindableObject! bindable, float value) -> void
+static readonly Microsoft.Maui.Controls.FlexLayout2.AlignContentProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.AlignItemsProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.AlignSelfProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.BasisProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.ColumnGapProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.DirectionProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.GrowProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.JustifyContentProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.OrderProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.PositionProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.RowGapProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.ShrinkProperty -> Microsoft.Maui.Controls.BindableProperty!
+static readonly Microsoft.Maui.Controls.FlexLayout2.WrapProperty -> Microsoft.Maui.Controls.BindableProperty!

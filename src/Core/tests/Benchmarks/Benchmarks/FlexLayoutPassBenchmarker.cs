@@ -16,7 +16,10 @@ namespace Microsoft.Maui.Benchmarks
 		const double ItemSize = 20;
 		const double Width = 400;
 
-		FlexLayout _layout;
+		Layout _layout;
+
+		[Params(false, true)]
+		public bool UseFlexLayout2 { get; set; }
 
 		[Params(10, 100)]
 		public int Items { get; set; }
@@ -27,7 +30,7 @@ namespace Microsoft.Maui.Benchmarks
 		[GlobalSetup]
 		public void Setup()
 		{
-			_layout = new FlexLayout { Wrap = FlexWrap.Wrap };
+			_layout = UseFlexLayout2 ? new FlexLayout2 { Wrap = FlexWrap.Wrap } : new FlexLayout { Wrap = FlexWrap.Wrap };
 			_layout.Parent = new ContentView();
 
 			for (int i = 0; i < Items; i++)
@@ -35,7 +38,10 @@ namespace Microsoft.Maui.Benchmarks
 				var view = new FixedSizeView(ItemSize, ItemSize);
 				if (Reordered)
 				{
-					FlexLayout.SetOrder(view, (Items - i) % 3);
+					if (UseFlexLayout2)
+						FlexLayout2.SetOrder(view, (Items - i) % 3);
+					else
+						FlexLayout.SetOrder(view, (Items - i) % 3);
 				}
 
 				_layout.Add(view);
@@ -45,14 +51,17 @@ namespace Microsoft.Maui.Benchmarks
 		[Benchmark]
 		public Size MeasureAndArrange()
 		{
-			var size = _layout.CrossPlatformMeasure(Width, double.PositiveInfinity);
+			var size = Measure(Width);
 			_layout.CrossPlatformArrange(new Rect(0, 0, Width, size.Height));
 			return size;
 		}
 
 		[Benchmark]
-		public Size UnconstrainedMeasure() =>
-			_layout.CrossPlatformMeasure(double.PositiveInfinity, double.PositiveInfinity);
+		public Size UnconstrainedMeasure() => Measure(double.PositiveInfinity);
+
+		Size Measure(double width) => _layout is FlexLayout legacy
+			? legacy.CrossPlatformMeasure(width, double.PositiveInfinity)
+			: _layout.CrossPlatformMeasure(width, double.PositiveInfinity);
 
 		class FixedSizeView : View
 		{
