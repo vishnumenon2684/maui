@@ -3,6 +3,7 @@ package com.microsoft.maui;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.ContentResolver;
 import android.content.res.ColorStateList;
 import android.graphics.BlendMode;
 import android.graphics.BlendModeColorFilter;
@@ -366,7 +367,8 @@ public class PlatformInterop {
             .with(imageView)
             .load(androidUri)
             .downsample(DOWNSAMPLE_WITHOUT_UPSCALING);
-        loadInto(builder, imageView, cachingEnabled, callback, androidUri);
+        boolean useDensityIndependentSize = !ContentResolver.SCHEME_ANDROID_RESOURCE.equals(androidUri.getScheme());
+        prepare(builder, new MauiCustomViewTarget(imageView, callback, androidUri, useDensityIndependentSize), cachingEnabled, callback);
     }
 
     public static void loadImageFromStream(ImageView imageView, InputStream inputStream, ImageLoaderCallback callback) {

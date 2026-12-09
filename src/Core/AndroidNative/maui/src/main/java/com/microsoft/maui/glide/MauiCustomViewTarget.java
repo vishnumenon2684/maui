@@ -1,5 +1,7 @@
 package com.microsoft.maui.glide;
 
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,13 +28,19 @@ public class MauiCustomViewTarget extends CustomViewTarget<ImageView, Drawable> 
 
     private final ImageLoaderCallback callback;
     private final String resourceLogIdentifier;
+    private final boolean useDensityIndependentSize;
     private boolean completed;
 
     public MauiCustomViewTarget(@NonNull ImageView view, ImageLoaderCallback callback, Object model) {
+        this(view, callback, model, false);
+    }
+
+    public MauiCustomViewTarget(@NonNull ImageView view, ImageLoaderCallback callback, Object model, boolean useDensityIndependentSize) {
         super(view);
 
         this.completed = false;
         this.callback = callback;
+        this.useDensityIndependentSize = useDensityIndependentSize;
 
         if (logger.isVerboseLoggable && model != null) {
             this.resourceLogIdentifier = model.toString();
@@ -108,7 +116,25 @@ public class MauiCustomViewTarget extends CustomViewTarget<ImageView, Drawable> 
 
         if (logger.isVerboseLoggable) logger.v("onResourceReady: " + resourceLogIdentifier);
 
-        // set the image
+        if (useDensityIndependentSize && resource instanceof BitmapDrawable) {
+            Bitmap bitmap = ((BitmapDrawable) resource).getBitmap();
+            float density = view.getResources().getDisplayMetrics().density;
+            int width = Math.round(bitmap.getWidth() * density);
+            int height = Math.round(bitmap.getHeight() * density);
+            // Match MAUI image resource sizing without resampling or modifying Glide's cached bitmap.
+            resource = new BitmapDrawable(view.getResources(), bitmap) {
+                @Override
+                public int getIntrinsicWidth() {
+                    return width;
+                }
+
+                @Override
+                public int getIntrinsicHeight() {
+                    return height;
+                }
+            };
+        }
+
         this.view.setImageDrawable(resource);
 
         try {

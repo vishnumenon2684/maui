@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using Android.Content.Res;
 using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
@@ -15,14 +16,17 @@ namespace Microsoft.Maui.DeviceTests
 		[Theory]
 		[InlineData(100, 100)]
 		[InlineData(800, 400)]
-		public async Task LoadingIntoImageViewDownsamplesWithoutUpscaling(int sourceSize, int expectedSize)
+		public async Task LoadingIntoImageViewKeepsLayoutSizeIndependentOfDisplayDensity(int sourceSize, int expectedSize)
 		{
 			var filename = CreateBitmapFile(sourceSize, sourceSize, Colors.Red);
 			try
 			{
 				await InvokeOnMainThreadAsync(async () =>
 				{
-					using var view = new ImageView(MauiProgram.DefaultContext)
+					var context = MauiProgram.DefaultContext;
+					using var configuration = new Configuration(context.Resources.Configuration) { DensityDpi = 320 };
+					using var denseContext = context.CreateConfigurationContext(configuration);
+					using var view = new ImageView(denseContext)
 					{
 						LayoutParameters = new ViewGroup.LayoutParams(400, 400)
 					};
@@ -33,6 +37,10 @@ namespace Microsoft.Maui.DeviceTests
 					var bitmap = Assert.IsType<BitmapDrawable>(view.Drawable).Bitmap;
 					Assert.Equal(expectedSize, bitmap.Width);
 					Assert.Equal(expectedSize, bitmap.Height);
+
+					view.Measure((int)MeasureSpecMode.Unspecified, (int)MeasureSpecMode.Unspecified);
+					Assert.Equal(expectedSize * 2, view.MeasuredWidth);
+					Assert.Equal(expectedSize * 2, view.MeasuredHeight);
 				});
 			}
 			finally
