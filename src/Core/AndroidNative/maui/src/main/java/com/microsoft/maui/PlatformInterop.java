@@ -46,6 +46,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
 import com.bumptech.glide.request.target.Target;
 
 import com.google.android.material.appbar.AppBarLayout;
@@ -68,6 +69,19 @@ import java.util.Arrays;
 import java.util.List;
 
 public class PlatformInterop {
+
+    // Upscaling at decode time changes the drawable's intrinsic size, which Android uses to measure the ImageView.
+    private static final DownsampleStrategy DOWNSAMPLE_WITHOUT_UPSCALING = new DownsampleStrategy() {
+        @Override
+        public float getScaleFactor(int sourceWidth, int sourceHeight, int requestedWidth, int requestedHeight) {
+            return Math.min(1f, DownsampleStrategy.DEFAULT.getScaleFactor(sourceWidth, sourceHeight, requestedWidth, requestedHeight));
+        }
+
+        @Override
+        public SampleSizeRounding getSampleSizeRounding(int sourceWidth, int sourceHeight, int requestedWidth, int requestedHeight) {
+            return DownsampleStrategy.DEFAULT.getSampleSizeRounding(sourceWidth, sourceHeight, requestedWidth, requestedHeight);
+        }
+    };
 
     public static void requestLayoutIfNeeded(View view) {
         
@@ -350,7 +364,8 @@ public class PlatformInterop {
         }
         RequestBuilder<Drawable> builder = Glide
             .with(imageView)
-            .load(androidUri);
+            .load(androidUri)
+            .downsample(DOWNSAMPLE_WITHOUT_UPSCALING);
         loadInto(builder, imageView, cachingEnabled, callback, androidUri);
     }
 
