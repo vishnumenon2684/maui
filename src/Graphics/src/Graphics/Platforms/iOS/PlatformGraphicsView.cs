@@ -13,6 +13,11 @@ namespace Microsoft.Maui.Graphics.Platform
 		private IDrawable _drawable;
 		private CGRect _lastBounds;
 
+		internal virtual bool MirrorsCanvasInRightToLeft => true;
+
+		internal bool IsCanvasMirrored =>
+			MirrorsCanvasInRightToLeft && EffectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirection.RightToLeft;
+
 		public PlatformGraphicsView(CGRect frame, IDrawable drawable = null, IGraphicsRenderer renderer = null) : base(frame)
 		{
 			Drawable = drawable;
@@ -100,7 +105,7 @@ namespace Microsoft.Maui.Graphics.Platform
 			coreGraphics.SetStrokeColorSpace(_colorSpace);
 			coreGraphics.SetPatternPhase(PatternPhase);
 
-			if (EffectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirection.RightToLeft)
+			if (IsCanvasMirrored)
 			{
 				coreGraphics.SaveState();
 				coreGraphics.TranslateCTM((nfloat)Bounds.Width, 0);

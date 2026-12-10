@@ -16,6 +16,10 @@ namespace Microsoft.Maui.Platform
 		RectF _rect;
 		bool _pressedContained;
 
+#if !MACCATALYST
+		internal override bool MirrorsCanvasInRightToLeft => false;
+#endif
+
 		public PlatformTouchGraphicsView()
 		{
 			_proxy = new(this);

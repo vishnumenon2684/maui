@@ -31,6 +31,9 @@ namespace Microsoft.Maui.TestCases.Tests.Issues
 		[Category(UITestCategories.GraphicsView)]
 		public void GraphicsViewFlowDirectionShouldMirrorOnRTL()
 		{
+			if (Device is TestDevice.Android or TestDevice.iOS)
+				Assert.Ignore("Issue41589 verifies that custom drawings stay unmirrored on Android and iOS.");
+
 			Exception? exception = null;
 			App.WaitForElement("Issue34402GraphicsViewLabel");
 			VerifyScreenshotOrSetException(ref exception, "GraphicsView_LTR_Initial");

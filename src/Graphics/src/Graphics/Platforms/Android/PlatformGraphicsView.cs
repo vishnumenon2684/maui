@@ -44,6 +44,8 @@ namespace Microsoft.Maui.Graphics.Platform
 		// Overridden by friend assemblies to supply the density source used for draw scaling.
 		internal virtual float GetDisplayDensity() => Resources.DisplayMetrics.Density;
 
+		internal virtual bool MirrorsCanvasInRightToLeft => true;
+
 		public Color BackgroundColor
 		{
 			get => _backgroundColor;
@@ -69,7 +71,7 @@ namespace Microsoft.Maui.Graphics.Platform
 			if (_drawable == null)
 				return;
 
-			if (LayoutDirection == ALayoutDirection.Rtl)
+			if (MirrorsCanvasInRightToLeft && LayoutDirection == ALayoutDirection.Rtl)
 			{
 				int save = androidCanvas.Save();
 				androidCanvas.Translate(Width, 0);

@@ -25,6 +25,8 @@ namespace Microsoft.Maui.Platform
 		// dirtyRect, touch coords and _bounds stay consistent with GraphicsView.Width/Height.
 		internal override float GetDisplayDensity() => Context!.GetDisplayDensity();
 
+		internal override bool MirrorsCanvasInRightToLeft => false;
+
 		protected override void OnLayout(bool changed, int left, int top, int right, int bottom)
 		{
 			base.OnLayout(changed, left, top, right, bottom);

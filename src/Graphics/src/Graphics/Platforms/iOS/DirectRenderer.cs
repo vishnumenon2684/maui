@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using CoreGraphics;
-using UIKit;
 
 namespace Microsoft.Maui.Graphics.Platform
 {
@@ -32,8 +31,7 @@ namespace Microsoft.Maui.Graphics.Platform
 		public void Draw(CGContext coreGraphics, RectF dirtyRect)
 		{
 			_canvas.Context = coreGraphics;
-			_canvas.ShouldMirrorShadowOffsetX =
-				_graphicsView?.EffectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirection.RightToLeft;
+			_canvas.ShouldMirrorShadowOffsetX = _graphicsView?.IsCanvasMirrored == true;
 
 			try
 			{
