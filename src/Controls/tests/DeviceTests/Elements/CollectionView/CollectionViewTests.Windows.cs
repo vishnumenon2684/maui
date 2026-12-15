@@ -1767,6 +1767,57 @@ namespace Microsoft.Maui.DeviceTests
 			});
 		}
 
+		[Fact]
+		public async Task CollectionView2NullItemsSourceLaysOutHeaderEmptyViewAndFooterInOrder()
+		{
+			SetupBuilderCollectionView2();
+
+			var collectionView = new CollectionView
+			{
+				Header = new Label { Text = "Header" },
+				EmptyView = new Label { Text = "Empty view" },
+				Footer = new Label { Text = "Footer" },
+				WidthRequest = 300,
+				HeightRequest = 300
+			};
+
+			await CreateHandlerAndAddToWindow<CollectionViewHandler2>(collectionView, async handler =>
+			{
+				var platformView = handler.PlatformView;
+				var emptyView = Assert.IsAssignableFrom<IEmptyView>(platformView);
+
+				async Task AssertEmptyLayout()
+				{
+					Assert.Null(platformView.ItemsSource);
+					Assert.Equal(UI.Xaml.Visibility.Visible, emptyView.EmptyViewVisibility);
+
+					UI.Xaml.Controls.TextBlock FindLabel(string text) => platformView
+						.GetChildren<UI.Xaml.Controls.TextBlock>()
+						.FirstOrDefault(label => label.Text == text && label.IsLoaded && label.ActualHeight > 0);
+
+					await AssertEventually(() => FindLabel("Header") is not null &&
+						FindLabel("Empty view") is not null && FindLabel("Footer") is not null);
+
+					var header = FindLabel("Header");
+					var empty = FindLabel("Empty view");
+					var footer = FindLabel("Footer");
+					double Top(FrameworkElement element) => element.TransformToVisual(platformView).TransformPoint(default).Y;
+
+					Assert.True(Top(header) + header.ActualHeight <= Top(empty) + 1, "The header overlaps the empty view.");
+					Assert.True(Top(empty) + empty.ActualHeight <= Top(footer) + 1, "The empty view overlaps the footer.");
+				}
+
+				await AssertEmptyLayout();
+				collectionView.ItemsSource = new[] { "Item" };
+				await AssertEventually(() => CollectionView2HasRealizedText(handler, "Item"));
+				Assert.Equal(UI.Xaml.Visibility.Collapsed, emptyView.EmptyViewVisibility);
+
+				collectionView.ItemsSource = null;
+				platformView.UpdateLayout();
+				await AssertEmptyLayout();
+			});
+		}
+
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]
