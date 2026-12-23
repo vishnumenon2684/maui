@@ -8,6 +8,26 @@ namespace BindingSourceGen.UnitTests;
 
 public class IntegrationTests
 {
+	[Theory]
+	[InlineData("char", "'a'")]
+	[InlineData("long", "5L")]
+	[InlineData("bool", "true")]
+	[InlineData("double", "1.5")]
+	public void AuditIndexerWithNonIntOrStringConstantKey(string keyType, string key)
+	{
+		var source = $$"""
+        using System.Collections.Generic;
+        using Microsoft.Maui.Controls;
+        var label = new Label();
+        label.SetBinding(Label.TextProperty, static (Dictionary<{{keyType}}, string> d) => d[{{key}}]);
+        """;
+
+		var result = SourceGenHelpers.Run(source);
+
+		AssertExtensions.AssertNoDiagnostics(result);
+		Assert.Contains($"[{key}]", SourceGenHelpers.GetGeneratedBindingSource(result), StringComparison.Ordinal);
+	}
+
 	[Fact]
 	public void GenerateSimpleBinding()
 	{
