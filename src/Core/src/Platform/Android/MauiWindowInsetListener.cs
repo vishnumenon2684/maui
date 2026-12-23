@@ -305,12 +305,13 @@ namespace Microsoft.Maui.Platform
 
 			if (IsImeAnimating)
 			{
-				// The exemption is one-shot: it exists to give a freshly attached view its initial
-				// padding, and after this first successful apply the view is correct and gets gated
-				// like every other view for the rest of the animation. The insets it just applied
-				// are animation-time values (e.g. keyboard-height bottom padding mid
-				// hide-animation), so the end of the animation must re-apply the settled ones.
-				_viewsAttachedDuringImeAnimation.Remove(v);
+				// Consume the one-shot exemption for newly attached views. Resize layouts that
+				// bypassed the gate still need animation frames to update padding as the IME closes.
+				if (!_viewsAttachedDuringImeAnimation.Remove(v) && v is ICrossPlatformLayoutBacking)
+				{
+					_imeAnimationViews.Add(v);
+				}
+
 				_reapplyInsetsWhenAnimationEnds = true;
 			}
 
