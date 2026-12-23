@@ -10,6 +10,42 @@ namespace BindingSourceGen.UnitTests;
 
 public class MethodCallTests
 {
+	[Fact]
+	public void AuditEnumIndexerNotificationMatchesReflectionBinding()
+	{
+		var values = RunScenario("""
+			#nullable enable
+			using System.ComponentModel;
+			using Microsoft.Maui.Controls;
+			public enum Key { Child, Other }
+			public class Node : INotifyPropertyChanged
+			{
+				string _value = "initial";
+				public event PropertyChangedEventHandler? PropertyChanged;
+				public string this[Key key] => _value;
+				public void Update(Key key, string value)
+				{
+					_value = value;
+					PropertyChanged?.Invoke(this, new PropertyChangedEventArgs($"Item[{key}]"));
+				}
+			}
+			public static class Scenario
+			{
+				public static string?[] Run()
+				{
+					var source = new Node();
+					var generated = new Label { BindingContext = source };
+					generated.SetBinding(Label.TextProperty, static (Node n) => n[Key.Child]);
+					var reflection = new Label { BindingContext = source };
+					reflection.SetBinding(Label.TextProperty, new Binding("[Child]"));
+					source.Update(Key.Child, "updated");
+					return [reflection.Text, generated.Text];
+				}
+			}
+			""");
+		Assert.Equal(["updated", "updated"], values);
+	}
+
 	[Theory]
 	[InlineData("vm.ReadName()", false)]
 	[InlineData("vm.ReadName().FirstName", true)]
