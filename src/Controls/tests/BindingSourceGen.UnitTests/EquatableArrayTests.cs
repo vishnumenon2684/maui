@@ -35,4 +35,12 @@ public class EquatableArrayTests
 		Assert.Equal(new EquatableArray<int>([1, 2, 3]).GetHashCode(), array.GetHashCode());
 		Assert.NotEqual(new EquatableArray<int>([1, 2, 4]), array);
 	}
+
+	[Fact]
+	public void AuditObjectEqualsComparesBoxedArrays()
+	{
+		object boxed = new EquatableArray<int>([1, 2, 3]);
+
+		Assert.True(boxed.Equals(new EquatableArray<int>([1, 2, 3])));
+	}
 }
