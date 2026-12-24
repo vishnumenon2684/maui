@@ -1373,6 +1373,39 @@ public class IntegrationTests
 			SourceGenHelpers.GetGeneratedBindingSource(result));
 	}
 
+	[Theory]
+	[InlineData("char", "'a'")]
+	[InlineData("char", "'\\n'")]
+	[InlineData("long", "1L")]
+	[InlineData("bool", "true")]
+	[InlineData("double", "1D")]
+	[InlineData("double", "1.5")]
+	[InlineData("double", "double.NaN")]
+	[InlineData("double", "double.PositiveInfinity")]
+	[InlineData("double", "double.NegativeInfinity")]
+	public void GenerateBindingWithNonIntegerIndexerKeys(string keyType, string key)
+	{
+		var source = $$"""
+            using System.Collections.Generic;
+            using Microsoft.Maui.Controls;
+
+            var label = new Label();
+            label.SetBinding(Label.TextProperty, static (Dictionary<{{keyType}}, string?> source) => source[{{key}}], mode: BindingMode.TwoWay);
+            label.SetBinding(Label.TextProperty, static (CustomIndexer source) => source[{{key}}], mode: BindingMode.TwoWay);
+
+            public class CustomIndexer
+            {
+                public string? this[{{keyType}} key] { get => null; set { } }
+                public int this[int key] { get => 0; set { } }
+            }
+            """;
+
+		var result = SourceGenHelpers.Run(source);
+
+		AssertExtensions.AssertNoDiagnostics(result);
+		Assert.Equal(2, result.GeneratedFiles.Keys.Count(key => key.StartsWith(SourceGenHelpers.BindingGeneratedSourceHintNamePrefix, StringComparison.Ordinal)));
+	}
+
 	[Fact]
 	public void GenerateBindingWithIndexers()
 	{
