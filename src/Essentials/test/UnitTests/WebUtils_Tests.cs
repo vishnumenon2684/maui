@@ -6,6 +6,17 @@ namespace Tests
 {
 	public class WebUtils_Tests
 	{
+		[Fact]
+		public void ParseQueryStringDecodesFormSpacesInParameterNames()
+		{
+			var uri = new Uri("https://example.com/?display+name=New+York");
+
+			var parameters = Microsoft.Maui.WebUtils.ParseQueryString(uri);
+
+			Assert.Contains("display name", parameters.Keys);
+			Assert.Equal("New York", parameters["display name"]);
+		}
+
 		// ============================================================
 		// ResolveRelativePath — valid cases
 		// ============================================================
