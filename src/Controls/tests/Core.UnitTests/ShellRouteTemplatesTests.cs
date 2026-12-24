@@ -188,6 +188,19 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		}
 
 		[Fact]
+		public async Task UrlEncodedPathParameter_PreservesLiteralPlus()
+		{
+			Routing.RegisterRoute("product/{sku}", typeof(ProductPage));
+			var shell = new Shell();
+			shell.Items.Add(CreateShellItem(shellSectionRoute: "main", shellContentRoute: "products"));
+
+			await shell.GoToAsync("//main/products/product/seed%2Btomato");
+
+			var page = Assert.IsType<ProductPage>(shell.Navigation.NavigationStack[^1]);
+			Assert.Equal("seed+tomato", page.Sku);
+		}
+
+		[Fact]
 		public async Task SecondNavigation_DifferentValue_DeliveredCorrectly()
 		{
 			Routing.RegisterRoute("product/{sku}", typeof(ProductPage));
