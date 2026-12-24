@@ -31,5 +31,13 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 			Assert.Equal("//test", strState.Location.ToString());
 			Assert.Equal("//test/IMPL_TEST/D_FAULT_TEST", strState.FullLocation.ToString());
 		}
+
+		[Fact]
+		public void LocationPreservesQueryWhenTrimmingImplicitRoutes()
+		{
+			var state = new ShellNavigationState("//test/IMPL_TEST/D_FAULT_TEST?x=1");
+
+			Assert.Equal("//test?x=1", state.Location.OriginalString);
+		}
 	}
 }
