@@ -425,6 +425,17 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		}
 
 		[Fact]
+		public void ConvertToStandardFormatPreservesQuestionMarksInQueryValue()
+		{
+			var shell = new Shell();
+			var request = CreateUri("//path?value=first?second");
+
+			var converted = ShellUriHandler.ConvertToStandardFormat(shell, request);
+
+			Assert.Equal("?value=first?second", converted.Query);
+		}
+
+		[Fact]
 		public async Task ConvertToStandardFormat()
 		{
 			var shell = new Shell();
