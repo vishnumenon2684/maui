@@ -589,6 +589,15 @@ namespace Microsoft.Maui.Controls.Core.UnitTests
 		}
 
 		[Fact]
+		public void Parse_DefaultValueCanContainColon()
+		{
+			var template = RouteTemplate.Parse("product/{sku=urn:part}", out var error);
+
+			Assert.Null(error);
+			Assert.Equal("urn:part", template.Segments[1].DefaultValue);
+		}
+
+		[Fact]
 		public void Parse_ConstraintAndDefault()
 		{
 			var t = RouteTemplate.Parse("page/{num:int=1}", out var error);
